@@ -47,7 +47,7 @@ BAT
 
 cat >"$OUT/site/serve.ps1" <<'PS1'
 $ErrorActionPreference = 'Stop'
-$root = [System.IO.Path]::GetFullPath($PSScriptRoot)
+$root = [System.IO.Path]::GetFullPath($PSScriptRoot).TrimEnd('\\') + '\\'
 $prefix = 'http://127.0.0.1:8080/'
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add($prefix)
