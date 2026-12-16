@@ -13,10 +13,12 @@ set(KP_EXC -fwasm-exceptions -pthread)
 # Keep the web build compatible with browsers/devices whose WebAssembly runtime lacks SIMD.
 # SIMD can be enabled explicitly for a separately tested build with -DKEPYUR_WASM_SIMD=ON.
 option(KEPYUR_WASM_SIMD "Compile the WebAssembly receiver with SIMD128" OFF)
-add_compile_options(${KP_EXC})
 if(KEPYUR_WASM_SIMD)
-  add_compile_options(-msimd128)
+  set(KP_WASM_FEATURES -msimd128)
+else()
+  set(KP_WASM_FEATURES -mno-simd128)
 endif()
+add_compile_options(${KP_EXC} ${KP_WASM_FEATURES})
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
 add_subdirectory(${ROOT}/third_party/wifi-sdr wifi-sdr EXCLUDE_FROM_ALL)
@@ -49,7 +51,7 @@ target_link_libraries(kepyur kepyur_hdz kepyur_dsp wsdrcore)
 target_link_directories(kepyur PRIVATE ${LIBUSB_PREFIX}/lib)
 # A fixed heap (growth + pthreads slows every heap access), a thread pool (the radio up to 7 with HDZero, the
 # receiver and libusb a few, the bridge 3: 20 leaves room), 1 MB stacks.
-target_link_options(kepyur PRIVATE ${KP_EXC} -sJSPI -lembind -sENVIRONMENT=web,worker -sMODULARIZE -sEXPORT_ES6
+target_link_options(kepyur PRIVATE ${KP_EXC} ${KP_WASM_FEATURES} -sJSPI -lembind -sENVIRONMENT=web,worker -sMODULARIZE -sEXPORT_ES6
   -sINITIAL_MEMORY=512MB -sSTACK_SIZE=1MB -sDEFAULT_PTHREAD_STACK_SIZE=1MB -sPTHREAD_POOL_SIZE=20
   -sEXPORT_NAME=createKepyur
   -Wl,--wrap=libusb_cancel_transfer -Wl,--wrap=libusb_submit_transfer
