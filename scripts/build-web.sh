@@ -36,3 +36,77 @@ sed -i "s/__KEPYUR_BUILD__/$BUILD/" "$OUT/site/sw.js"
 (cd "$OUT/site" && find . -type f ! -name precache.json ! -name sw.js ! -name '*.LICENSE' | sed 's|^\./||' | sort |
   node -e 'const f = require("fs").readFileSync(0, "utf8").trim().split("\n"); process.stdout.write(JSON.stringify({ build: process.argv[1], files: ["./", ...f] }))' "$BUILD") >"$OUT/site/precache.json"
 ls -la "$OUT/site"
+
+# Windows one-click launcher for the downloaded site artifact (no Node.js or Python required).
+cat >"$OUT/site/START-KEPYUR.bat" <<'BAT'
+@echo off
+title Kepyur - local launcher
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0serve.ps1"
+if errorlevel 1 pause
+BAT
+
+cat >"$OUT/site/serve.ps1" <<'PS1'
+$ErrorActionPreference = 'Stop'
+$root = [System.IO.Path]::GetFullPath($PSScriptRoot) + [System.IO.Path]::DirectorySeparatorChar
+$prefix = 'http://127.0.0.1:8080/'
+$listener = New-Object System.Net.HttpListener
+$listener.Prefixes.Add($prefix)
+
+$mime = @{
+  '.html'='text/html; charset=utf-8'; '.js'='text/javascript; charset=utf-8'
+  '.mjs'='text/javascript; charset=utf-8'; '.wasm'='application/wasm'
+  '.json'='application/json; charset=utf-8'; '.css'='text/css; charset=utf-8'
+  '.svg'='image/svg+xml'; '.png'='image/png'; '.jpg'='image/jpeg'
+  '.jpeg'='image/jpeg'; '.webp'='image/webp'; '.ico'='image/x-icon'
+  '.woff'='font/woff'; '.woff2'='font/woff2'; '.ttf'='font/ttf'
+  '.map'='application/json'; '.txt'='text/plain; charset=utf-8'
+}
+
+try {
+  $listener.Start()
+  Write-Host ''
+  Write-Host 'Kepyur is ready:' -ForegroundColor Green
+  Write-Host 'http://127.0.0.1:8080/' -ForegroundColor Cyan
+  Write-Host 'Keep this window open while using Kepyur.'
+  Write-Host 'Press Ctrl+C to stop.'
+  Start-Process 'http://127.0.0.1:8080/'
+  while ($listener.IsListening) {
+    $context = $listener.GetContext()
+    try {
+      $response = $context.Response
+      $response.Headers['Cross-Origin-Opener-Policy'] = 'same-origin'
+      $response.Headers['Cross-Origin-Embedder-Policy'] = 'require-corp'
+      $response.Headers['Cross-Origin-Resource-Policy'] = 'same-origin'
+      $response.Headers['Cache-Control'] = 'no-store'
+
+      $relative = [Uri]::UnescapeDataString($context.Request.Url.AbsolutePath.TrimStart('/'))
+      if ([string]::IsNullOrWhiteSpace($relative)) { $relative = 'index.html' }
+      $candidate = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($root, $relative))
+      if (-not $candidate.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $candidate -PathType Leaf)) {
+        $response.StatusCode = 404
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes('404 Not Found')
+        $response.ContentType = 'text/plain; charset=utf-8'
+      } else {
+        $bytes = [System.IO.File]::ReadAllBytes($candidate)
+        $ext = [System.IO.Path]::GetExtension($candidate).ToLowerInvariant()
+        if ($mime.ContainsKey($ext)) { $response.ContentType = $mime[$ext] } else { $response.ContentType = 'application/octet-stream' }
+      }
+      $response.ContentLength64 = $bytes.Length
+      $response.OutputStream.Write($bytes, 0, $bytes.Length)
+      $response.OutputStream.Close()
+    } catch {
+      try { $context.Response.StatusCode = 500; $context.Response.Close() } catch {}
+      Write-Warning $_.Exception.Message
+    }
+  }
+} catch {
+  Write-Host ('Could not start local server: ' + $_.Exception.Message) -ForegroundColor Red
+  Write-Host 'If port 8080 is busy, close the other local server and try again.'
+  exit 1
+} finally {
+  if ($listener.IsListening) { $listener.Stop() }
+  $listener.Close()
+}
+PS1
+
+echo "Windows launcher added to $OUT/site"

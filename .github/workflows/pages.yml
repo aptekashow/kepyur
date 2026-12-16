@@ -5,7 +5,15 @@ name: pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'fix/**']
+    paths:
+      - 'web/**'
+      - 'native/**'
+      - 'third_party/**'
+      - 'scripts/build-web.sh'
+      - 'shell.nix'
+      - '.github/workflows/pages.yml'
+  pull_request:
     paths:
       - 'web/**'
       - 'native/**'
@@ -61,6 +69,7 @@ jobs:
           path: build/web/site
 
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     environment:
