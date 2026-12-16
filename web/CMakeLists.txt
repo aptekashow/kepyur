@@ -10,7 +10,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # JSPI (blocking libusb calls wait on WebUSB promises) needs wasm exceptions; -pthread: libusb's event loop and
 # the radio's threads use shared memory, so the page must be cross-origin isolated (COOP/COEP).
 set(KP_EXC -fwasm-exceptions -pthread)
-add_compile_options(${KP_EXC} -msimd128)
+# Keep the web build compatible with browsers/devices whose WebAssembly runtime lacks SIMD.
+# SIMD can be enabled explicitly for a separately tested build with -DKEPYUR_WASM_SIMD=ON.
+option(KEPYUR_WASM_SIMD "Compile the WebAssembly receiver with SIMD128" OFF)
+add_compile_options(${KP_EXC})
+if(KEPYUR_WASM_SIMD)
+  add_compile_options(-msimd128)
+endif()
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
 add_subdirectory(${ROOT}/third_party/wifi-sdr wifi-sdr EXCLUDE_FROM_ALL)
