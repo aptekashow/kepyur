@@ -13,6 +13,14 @@ on:
       - 'scripts/build-web.sh'
       - 'shell.nix'
       - '.github/workflows/pages.yml'
+  pull_request:
+    paths:
+      - 'web/**'
+      - 'native/**'
+      - 'third_party/**'
+      - 'scripts/build-web.sh'
+      - 'shell.nix'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -61,6 +69,7 @@ jobs:
           path: build/web/site
 
   deploy:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     environment:
